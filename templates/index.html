@@ -1,0 +1,119 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeAlpha — Simple URL Shortener</title>
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --accent:#2563eb; --accent2:#1d4ed8; --ok:#059669; --err:#dc2626; --border:#e5e7eb; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 760px; margin: 48px auto; padding: 0 16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:28px; box-shadow:0 6px 24px rgba(0,0,0,.05); }
+    h1 { margin:0 0 6px; font-size:28px; }
+    p.sub { margin:0 0 22px; color:var(--muted); }
+    label { display:block; font-weight:600; margin-bottom:8px; }
+    .row { display:flex; gap:10px; }
+    input[type=url] { flex:1; padding:13px 14px; border:1px solid #cfd7e3; border-radius:10px; font-size:15px; }
+    input[type=url]:focus { outline:2px solid #bfdbfe; border-color:var(--accent); }
+    button { padding:13px 20px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; font-size:15px; }
+    button:hover { background:var(--accent2); }
+    button:disabled { opacity:.6; cursor:wait; }
+    .result, .error { margin-top:18px; padding:14px 16px; border-radius:10px; display:none; }
+    .result { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+    .error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+    .short-url { font-size:18px; word-break:break-all; }
+    .short-url a { color:var(--accent2); font-weight:700; }
+    .meta { margin-top:8px; color:#047857; font-size:13px; word-break:break-all; }
+    .actions { margin-top:10px; display:flex; gap:8px; }
+    .btn-secondary { background:#e5e7eb; color:#111827; font-weight:600; padding:8px 12px; font-size:13px; }
+    .btn-secondary:hover { background:#d1d5db; }
+    footer { margin-top:18px; color:var(--muted); font-size:13px; }
+    code { background:#f3f4f6; padding:2px 6px; border-radius:5px; }
+    @media (max-width:640px){ .row{ flex-direction:column; } button{ width:100%; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>🔗 Simple URL Shortener</h1>
+      <p class="sub">Paste a long URL, get a short link. Built for CodeAlpha Backend Development (Task 1).</p>
+
+      <label for="urlInput">Long URL</label>
+      <div class="row">
+        <input id="urlInput" type="url" placeholder="https://example.com/very/long/link" autocomplete="off" />
+        <button id="shortenBtn" type="button">Shorten</button>
+      </div>
+
+      <div id="errorBox" class="error"></div>
+      <div id="resultBox" class="result">
+        <div class="short-url">Short URL: <a id="shortLink" href="#" target="_blank" rel="noopener"></a></div>
+        <div class="meta">Original: <span id="originalUrl"></span></div>
+        <div class="actions">
+          <button id="copyBtn" type="button" class="btn-secondary">Copy</button>
+          <button id="openBtn" type="button" class="btn-secondary">Open</button>
+        </div>
+      </div>
+
+      <footer>
+        API: <code>POST /api/shorten</code> &nbsp;|&nbsp; Redirect: <code>GET /&lt;code&gt;</code> &nbsp;|&nbsp; Info: <code>GET /api/urls/&lt;code&gt;</code>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById('urlInput');
+    const shortenBtn = document.getElementById('shortenBtn');
+    const errorBox = document.getElementById('errorBox');
+    const resultBox = document.getElementById('resultBox');
+    const shortLink = document.getElementById('shortLink');
+    const originalUrl = document.getElementById('originalUrl');
+    const copyBtn = document.getElementById('copyBtn');
+    const openBtn = document.getElementById('openBtn');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+      resultBox.style.display = 'none';
+    }
+    function showResult(data) {
+      errorBox.style.display = 'none';
+      shortLink.href = data.short_url;
+      shortLink.textContent = data.short_url;
+      originalUrl.textContent = data.original_url;
+      resultBox.style.display = 'block';
+    }
+
+    async function shorten() {
+      const url = urlInput.value.trim();
+      if (!url) return showError('Please enter a URL.');
+      shortenBtn.disabled = true;
+      shortenBtn.textContent = 'Shortening...';
+      errorBox.style.display = 'none';
+      try {
+        const res = await fetch('/api/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Request failed');
+        showResult(data);
+      } catch (err) {
+        showError(err.message || 'Something went wrong.');
+      } finally {
+        shortenBtn.disabled = false;
+        shortenBtn.textContent = 'Shorten';
+      }
+    }
+
+    shortenBtn.addEventListener('click', shorten);
+    urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') shorten(); });
+    copyBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(shortLink.href); copyBtn.textContent = 'Copied!'; setTimeout(()=>copyBtn.textContent='Copy', 1200); }
+      catch { showError('Could not copy to clipboard.'); }
+    });
+    openBtn.addEventListener('click', () => { if (shortLink.href && shortLink.href !== '#') window.open(shortLink.href, '_blank'); });
+  </script>
+</body>
+</html>
